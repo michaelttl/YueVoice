@@ -1,0 +1,158 @@
+using System;
+using System.Windows.Forms;
+using System.Text;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+class Voice : Form {
+ [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint flags,uint key);
+ [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint id,ref FocusInfo f);
+ [StructLayout(LayoutKind.Sequential)] struct FocusInfo {public int size,flags;public IntPtr active,focus,capture,menu,move,caret;public Rectangle rect;}
+ [StructLayout(LayoutKind.Explicit,Size=40)] struct Input {
+  [FieldOffset(0)]public uint type;
+  [FieldOffset(10)]public ushort scan;
+  [FieldOffset(12)]public uint flags;
+ }
+ [DllImport("user32.dll")] static extern uint SendInput(uint n,Input[] inputs,int size);
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+ static IntPtr Target(){
+  FocusInfo f=new FocusInfo();f.size=Marshal.SizeOf(f);
+  return GetGUIThreadInfo(0,ref f)?f.focus:IntPtr.Zero;
+ }
+ IntPtr win,field;
+ bool TypeText(string s){
+  if(win==IntPtr.Zero||field==IntPtr.Zero||win!=GetForegroundWindow()||field!=Target())return false;
+  foreach(int k in new[]{16,17,18,91,92})if(GetAsyncKeyState(k)<0)return false;
+  s=s.Replace("\r"," ").Replace("\n"," ").Replace("\t"," ");
+  Input[] a=new Input[s.Length*2];
+  for(int i=0;i<s.Length;i++){
+   a[i*2]=new Input{type=1,scan=s[i],flags=4};
+   a[i*2+1]=new Input{type=1,scan=s[i],flags=6};
+  }
+  return win==GetForegroundWindow()&&field==Target()&&SendInput((uint)a.Length,a,40)==a.Length;
+ }
+ NotifyIcon tray=new NotifyIcon();
+ Process worker;
+ string phase="loading",last="",device="";
+ bool closing,esc;
+ DateTime started;
+ System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=250};
+ DateTime until=DateTime.MaxValue;
+ protected override bool ShowWithoutActivation{get{return true;}}
+ protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000080;return p;}}
+ Label label=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter};
+ void Status(string msg,int seconds=0){
+  label.Text=msg;tray.Text="粵聲  ·  "+msg;
+  until=seconds>0?DateTime.Now.AddSeconds(seconds):DateTime.MaxValue;
+  if(!Visible)Show();
+ }
+ void Copy(){
+  if(phase!="idle")return;
+  if(last.Length==0){Status("暫時未有文字",2);return;}
+  try{Clipboard.SetText(last);Status("已複製  ·  Ctrl + V 貼上",3);}
+  catch{Status("剪貼簿忙碌，請再試",3);}
+ }
+ void Idle(string msg){
+  if(esc){UnregisterHotKey(Handle,2);esc=false;}
+  phase="idle";tray.Icon=SystemIcons.Information;
+  Status(msg,3);
+ }
+ void Reply(string line){
+  if(closing)return;
+  string[] p=line.Split(new[]{' '},2);
+  string text=p.Length<2?"":Encoding.UTF8.GetString(Convert.FromBase64String(p[1]));
+  switch(p[0]){
+   case "ready":device=text=="cuda"?"GPU":"CPU";try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"engine.status"),"F8 ready "+device+" "+Process.GetCurrentProcess().Id);}catch{}Idle(device+" 就緒  ·  F8 開始錄音");break;
+   case "record":
+    if(phase=="starting"){
+     started=DateTime.Now;phase="record";tray.Icon=SystemIcons.Warning;
+     Status("●  錄音中  ·  F8 完成");
+    }break;
+   case "idle":Idle("錄音已取消");break;
+   case "cpu":device="CPU";Status("顯示卡忙碌  ·  改用 CPU 轉錄");break;
+   case "partial":case "text":
+    if(String.IsNullOrWhiteSpace(text)){Idle("聽唔清楚，請再試");break;}
+    last=text;
+    if(p[0]=="partial")Idle("錄音有中斷  ·  雙擊托盤圖示複製");
+    else if(TypeText(text))Idle("已輸入  ·  F8 再錄");
+    else Idle("未能確認輸入位置  ·  雙擊圖示複製");
+    break;
+   case "error":Idle("錄音或轉錄失敗");MessageBox.Show(text,"粵聲");break;
+   case "fatal":MessageBox.Show(text,"粵聲啟動失敗");Close();break;
+  }
+ }
+ void Command(string cmd){
+  try{worker.StandardInput.WriteLine(cmd);worker.StandardInput.Flush();}
+  catch{Close();}
+ }
+ protected override void WndProc(ref Message m){
+  if(m.Msg==0x312){
+   int id=m.WParam.ToInt32();
+   if(id==1&&phase=="idle"){
+    win=GetForegroundWindow();field=Target();
+    phase="starting";esc=RegisterHotKey(Handle,2,0x4000,27);
+    Status("正在開啟咪高峰…");Command("start");
+   }else if(phase=="record"||phase=="starting"){
+    if(esc)UnregisterHotKey(Handle,2);
+    phase="busy";Status(id==1?"正在轉錄  ·  "+device:"正在取消…");
+    Command(id==1?"stop":"cancel");
+   }
+  }
+  base.WndProc(ref m);
+ }
+ public Voice(){
+  FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
+  StartPosition=FormStartPosition.Manual;
+  Font=new Font("Microsoft JhengHei UI",11,FontStyle.Bold);
+  BackColor=Color.FromArgb(19,36,49);ForeColor=Color.FromArgb(142,242,212);
+  Controls.Add(label);ClientSize=new Size(385,54);
+  var area=Screen.PrimaryScreen.WorkingArea;
+  Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-50);
+  tray.Icon=SystemIcons.Information;
+  var menu=new ContextMenuStrip();
+  menu.Items.Add("複製上次文字",null,(s,e)=>Copy());
+  menu.Items.Add("清除上次文字",null,(s,e)=>{last="";});
+  menu.Items.Add("編輯常用詞",null,(s,e)=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terms.txt")+"\""));
+  menu.Items.Add("退出粵聲",null,(s,e)=>Close());
+  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Copy();tray.Visible=true;
+  timer.Tick+=(s,e)=>{
+   if(phase=="record"){
+    TimeSpan t=DateTime.Now-started;
+    Status("●  "+t.ToString(@"hh\:mm\:ss")+"   F8 完成"+(esc?"   Esc 取消":""));
+   }else if(DateTime.Now>until&&Visible){Hide();tray.Text="粵聲  ·  F8 開始錄音  ·  "+device;}
+  };
+  timer.Start();
+ }
+ void Begin(){
+  if(!RegisterHotKey(Handle,1,0x4000,119)){MessageBox.Show("F8 已被其他程式使用，請釋放後再開。","粵聲");Close();return;}
+  Status("粵聲  ·  載入離線模型…");
+  string dir=AppDomain.CurrentDomain.BaseDirectory;
+  worker=new Process{StartInfo=new ProcessStartInfo(Path.Combine(dir,@"runtime\Scripts\python.exe"),"-X utf8 -u listener.py"){
+    WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
+  }};
+  worker.OutputDataReceived+=(s,e)=>{if(!closing&&e.Data!=null)BeginInvoke((Action)(()=>Reply(e.Data)));};
+  worker.EnableRaisingEvents=true;
+  worker.Exited+=(s,e)=>{if(!closing)BeginInvoke((Action)(()=>{if(!closing){MessageBox.Show("離線引擎已停止，請重新開啟。","粵聲");Close();}}));};
+  try{worker.Start();worker.BeginOutputReadLine();}catch(Exception ex){MessageBox.Show(ex.Message);Close();}
+ }
+ protected override void OnFormClosing(FormClosingEventArgs e){
+  closing=true;timer.Stop();tray.Dispose();
+  UnregisterHotKey(Handle,1);UnregisterHotKey(Handle,2);
+  try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(800))worker.Kill();}}catch{}
+  base.OnFormClosing(e);
+ }
+ [STAThread] static void Main(){
+  bool first;
+  using(var mutex=new Mutex(true,@"Local\YueVoiceLocalV1",out first)){
+   if(!first){MessageBox.Show("粵聲已經運行，撳 F8 就可以錄音。");return;}
+   Application.EnableVisualStyles();
+   var app=new Voice();app.Shown+=(s,e)=>app.Begin();Application.Run(app);
+  }
+ }
+}
+
+

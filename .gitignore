@@ -1,0 +1,8 @@
+dist/
+runtime/
+model/
+*.status
+__pycache__/
+*.wav
+*.exe
+.env
