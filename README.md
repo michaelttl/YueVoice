@@ -8,6 +8,14 @@ Windows 11 x64 嘅離線廣東話語音輸入工具，支援中英夾雜同繁�
 
 首次安裝同首次加裝 AI 整理元件要上網，之後可以離線用。唔使 API key、訂閱或 NVIDIA 顯示卡。**所有語音同文字處理都喺你部電腦執行。粵聲唔會將你嘅內容上傳到任何伺服器，亦唔會儲存錄音或建立轉錄歷史。**
 
+## Code signing policy
+
+[Code signing policy](CODE_SIGNING_POLICY.md) · [Windows CI](https://github.com/michaelttl/YueVoice/actions/workflows/windows.yml) · [Privacy policy](PRIVACY.md)
+
+現有 v1.6.0 安裝包未有數碼簽署。SignPath Foundation 免費簽署仍待批准。GitHub Actions 測試版只供核對建置。請從 Releases 下載正式版本。
+
+The v1.6.0 installer is unsigned. Free signing through SignPath Foundation is subject to approval. CI artifacts are for build verification. Download releases from the Releases page.
+
 ## v1.6 新功能
 
 右擊通知區「粵」→ **更多選項**。畫面保持繁體中文，設定期間暫停錄音。

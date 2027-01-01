@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
+[assembly: System.Reflection.AssemblyTitle("YueVoice Uninstaller")]
 internal class Uninstall : Form {
  readonly CheckBox models=Option("語音辨識模型",true), ai=Option("AI 整理模型及引擎",true),
   cache=Option("下載暫存檔",true), prefs=Option("個人設定",false), terms=Option("自訂常用詞庫",false);

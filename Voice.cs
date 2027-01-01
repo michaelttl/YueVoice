@@ -6,9 +6,7 @@ using System.Drawing;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
-[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.6.0")]
-[assembly: System.Reflection.AssemblyProduct("粵聲 YueVoice")]
+[assembly: System.Reflection.AssemblyTitle("YueVoice")]
 partial class Voice : Form {
  const string ProjectUrl="https://github.com/michaelttl/YueVoice";
  const string ReleaseDate="2027-01-01";

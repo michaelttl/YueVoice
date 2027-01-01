@@ -10,8 +10,6 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("YueVoice Setup")]
-[assembly: AssemblyProduct("YueVoice")]
-[assembly: AssemblyVersion("1.6.0.0")]
 class Setup:Form {
  [DllImport("nvcuda.dll", ExactSpelling=true)]
  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -225,7 +223,8 @@ class Setup:Form {
    if(Mutex.TryOpenExisting(@"Local\YueVoiceLocalV1",out app)){
     app.Dispose();MessageBox.Show("請先右擊通知區粵聲圖示，退出後再安裝。");return;
    }
-   Application.EnableVisualStyles();var setup=new Setup();if(setup.ChooseLocation())Application.Run(setup);
+   Application.EnableVisualStyles();var setup=new Setup();if(!setup.ChooseLocation())return;
+   if(MessageBox.Show("將會安裝或更新至：\n"+setup.root+"\n\n安裝會下載 Python、語音模型及所需元件，包括適用嘅 NVIDIA 或 Microsoft 執行庫，建立桌面及開始功能表捷徑，並登記 Windows 解除安裝。全新安裝會開啟登入啟動，可於更多選項關閉。\n\n繼續安裝？","粵聲 YueVoice",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)==DialogResult.OK)Application.Run(setup);
   }
 #endif
  }

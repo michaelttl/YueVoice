@@ -7,3 +7,11 @@
 Audio, transcription, script conversion and editing run locally. YueVoice does not upload audio, text, preferences or vocabulary, save recording files or log transcripts. The last original and result stay in memory for copying until replaced, cleared or closed, including during model sleep.
 
 Local data includes models, dependencies, caches, settings, vocabulary, a readiness file (shortcut, state and process ID), a relative file inventory, shortcuts and Windows installation metadata. No automatic update queries. Setup, requested downloads, repairs and external links make ordinary web requests that expose your IP address. Windows, clipboard history, backups and destination apps can retain or sync data separately.
+
+## Download services / 下載服務
+
+When installing, repairing or following links, the relevant providers may process network and request metadata under their own policies. 安裝、修復或開啟連結時，相關供應商可按各自政策處理網絡請求資料。
+
+[GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) · [Python Package Index](https://policies.python.org/privacy-policy/) · [Hugging Face](https://huggingface.co/privacy) · [Microsoft](https://privacy.microsoft.com/privacystatement)
+
+Build and signing services only receive project source, build artifacts and related release metadata. Installed copies of YueVoice do not contact SignPath.
