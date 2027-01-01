@@ -51,8 +51,8 @@ def acceptable(src,out):
         if not pattern.startswith('[a-z') and len(a)!=len(b):return False
     return True
 
-def edit(src,mode):
-    if mode not in ("yue","formal") or not 3<=len(src)<=450 or "<|" in src:return None
+def _edit_piece(src,mode):
+    if mode not in ("yue","formal") or len(src)<3 or "<|" in src:return None
     from opencc import OpenCC
     cleaned=clean(src)
     if not cleaned:return None
@@ -110,3 +110,82 @@ def written(s):
     s=re.sub(r'(?<=[，,])佢(?=似乎|有些)','',s)
     s=re.sub(r'(?<=[一-鿿])(?=\d+ 點)', ' ',s)
     return re.sub(r'[呀喎啦㗎囉呢啊]+(?=[，。！？,!?]|$)','',s)
+
+
+# Keep prompts small for the local model. This bounds one request, not the transcript.
+WINDOW = 320
+_BOUNDARIES = (
+    re.compile(r'(?:[。？！!?]+|(?<!\.)\.(?=\s)|\.{3,})[”’」』）)\]"]*'),
+    re.compile(r'[，；、]|[,;:](?!\d)|：'),
+    re.compile(r'\s+|(?=跟住|然後|另外|不過|所以|因為|但係|如果|仲有|最後)'),
+)
+_ATOM = re.compile(r"[A-Za-z0-9_./:@%+#?&=\-]+")
+_END = re.compile(r'[。！？!?]+|\.{3,}|\.(?=\s|$)')
+
+def segments(text):
+    """Yield disjoint slices; keep English identifiers, decimals and URLs intact."""
+    for line in text.splitlines(keepends=True):
+        start = 0
+        while len(line)-start > WINDOW:
+            # Balance the last two pieces so the final one is not a tiny tail.
+            remaining = len(line)-start
+            ceiling = start + min(WINDOW, remaining-60)
+            floor = start + min(130, (ceiling-start)//2)
+            cut = None
+            for pattern in _BOUNDARIES:
+                options = [m.end() for m in pattern.finditer(line, floor, ceiling+1)
+                           if m.end() <= ceiling]
+                if options:
+                    cut = options[-1]
+                    break
+            cut = cut or ceiling
+            if _ATOM.fullmatch(line[cut-1:cut+1]):
+                left = cut
+                while left > start and _ATOM.fullmatch(line[left-1]):
+                    left -= 1
+                if left > start:
+                    cut = left
+                else:
+                    cut = _ATOM.match(line, start).end()
+            while cut < len(line) and line[cut] in '。？！!?，、；：”’」』）)]':
+                cut += 1
+            yield line[start:cut]
+            start = cut
+        if start < len(line):
+            yield line[start:]
+
+def edit_long(src, mode, progress=None):
+    pieces = list(segments(src))
+    merged = []
+    kept = 0
+    for index, piece in enumerate(pieces, 1):
+        if progress:
+            progress(index, len(pieces))
+        body = piece.strip()
+        if not body or _ATOM.fullmatch(body):
+            merged.append(piece)
+            continue
+        try:
+            candidate = _edit_piece(body, mode)
+            if candidate:
+                candidate = re.sub('…+', '...', candidate.strip())
+                # Do not turn an artificial cut into a new sentence.
+                if index < len(pieces) and candidate.endswith('。') and body[-1] not in '。！？!?.”」』':
+                    candidate = candidate[:-1] + (body[-1] if body[-1] in '，,；;、：:' else '')
+                if (not acceptable(body, candidate)
+                        or body.count('...') != candidate.count('...')
+                        or (len(body) > 80 and len(candidate) < len(body)*.65)
+                        or len(_END.findall(candidate)) < len(_END.findall(body))):
+                    candidate = None
+        except Exception:
+            candidate = None
+        if not candidate:
+            kept += 1
+            merged.append(piece)
+        else:
+            left = len(piece)-len(piece.lstrip())
+            merged.append(piece[:left]+candidate+piece[left+len(body):])
+    return ''.join(merged), kept
+
+def edit(src, mode):
+    return edit_long(src, mode)[0]

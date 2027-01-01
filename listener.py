@@ -119,9 +119,11 @@ def deliver(msg,mode,partial=False):
     send("editing",original)
     try:
         import editor
-        result=editor.edit(original,mode)
-        if result and dots(result).count("...")==original.count("..."):
-            send("edited",dots(result))
+        def progress(i,total):
+            if total>1:send("progress",str(i)+" / "+str(total))
+        result,kept=editor.edit_long(original,mode,progress)
+        if result:
+            send(("fallback" if result==original else "mixed") if kept else "edited",result)
             return
     except Exception:
         pass

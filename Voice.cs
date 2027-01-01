@@ -6,7 +6,38 @@ using System.Drawing;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.5.0")]
+[assembly: System.Reflection.AssemblyProduct("粵聲 YueVoice")]
 class Voice : Form {
+ const string ProjectUrl="https://github.com/michaelttl/YueVoice";
+ const string ReleaseDate="2027-01-01";
+ static LinkLabel WebLink(string label,string url){
+  var link=new LinkLabel{Text=label,AutoSize=true,Margin=new Padding(0,6,0,6),LinkColor=Color.FromArgb(34,72,180)};
+  link.LinkClicked+=(s,e)=>{
+   try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
+   catch{MessageBox.Show("未能開啟瀏覽器，請手動前往 "+url,"粵聲");}
+  };
+  return link;
+ }
+ void About(){
+  string version="v"+typeof(Voice).Assembly.GetName().Version.ToString(3);
+  using(var dialog=new Form{Text="關於粵聲",Icon=normalIcon,Font=new Font("Microsoft JhengHei UI",10),
+   AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,StartPosition=FormStartPosition.CenterScreen,
+   FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+   var body=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,
+    Padding=new Padding(24),BackColor=Color.White,Dock=DockStyle.Fill};
+   body.Controls.Add(new Label{AutoSize=true,Text="粵聲  YueVoice",Font=new Font("Microsoft JhengHei UI",17,FontStyle.Bold),
+    ForeColor=Color.FromArgb(36,58,154),Margin=new Padding(0,0,0,5)});
+   body.Controls.Add(new Label{AutoSize=true,Text=version+"（"+ReleaseDate+"）",Margin=new Padding(0,0,0,16)});
+   body.Controls.Add(new Label{AutoSize=true,Text="錄音、轉錄同 AI 整理都喺本機執行。",Margin=new Padding(0,0,0,10)});
+   body.Controls.Add(WebLink("GitHub  ·  michaelttl / YueVoice",ProjectUrl));
+   body.Controls.Add(WebLink("下載最新版本",ProjectUrl+"/releases/latest"));
+   var close=new Button{Text="關閉",AutoSize=true,Anchor=AnchorStyles.Right,DialogResult=DialogResult.OK,Margin=new Padding(0,16,0,0)};
+   body.Controls.Add(close);dialog.Controls.Add(body);dialog.AcceptButton=close;dialog.CancelButton=close;
+   dialog.ShowDialog();
+  }
+ }
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint flags,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -176,12 +207,13 @@ class Voice : Form {
    case "installed":SelectMode(pendingMode);Idle("AI 整理已安裝  ·  F8 開始錄音");break;
    case "installerror":Idle("下載失敗，已保留原有模式");MessageBox.Show("請檢查網絡及磁碟空間，再喺輸出模式重試。","粵聲");break;
    case "editing":original=text;Status("正在本機整理文字…");break;
-   case "edited":case "fallback":case "partial":case "text":
+   case "progress":Status("本機整理中  ·  第 "+text+" 段");break;
+   case "mixed":case "edited":case "fallback":case "partial":case "text":
     if(String.IsNullOrWhiteSpace(text)){Idle("聽唔清楚，請再試");break;}
-    if(p[0]!="edited")original=text;
+    if(p[0]!="edited"&&p[0]!="mixed")original=text;
     last=text;
     if(p[0]=="partial")Idle("錄音有中斷  ·  雙擊托盤圖示複製");
-    else if(TypeText(text))Idle(p[0]=="fallback"?"整理未通過檢查  ·  已輸入原文":"已輸入  ·  F8 再錄");
+    else if(TypeText(text))Idle(p[0]=="mixed"?"已輸入  ·  部分段落保留原文":p[0]=="fallback"?"整理未通過檢查  ·  已輸入原文":"已輸入  ·  F8 再錄");
     else Idle("未能確認輸入位置  ·  雙擊圖示複製");
     break;
    case "error":active=false;device="休眠";Idle("錄音或轉錄失敗");MessageBox.Show(text,"粵聲");break;
@@ -237,6 +269,7 @@ class Voice : Form {
   menu.Items.Add(toggle);
   PowerMenu(menu);
   menu.Items.Add(new ToolStripSeparator());
+  menu.Items.Add("關於粵聲",null,(s,e)=>About());
   menu.Items.Add("退出粵聲",null,(s,e)=>Close());
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Copy();tray.Visible=true;
   timer.Tick+=(s,e)=>{
