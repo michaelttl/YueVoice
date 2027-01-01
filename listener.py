@@ -1,5 +1,5 @@
 """Mic stays available while a separate, disposable process owns the model."""
-import sys, os, base64, traceback, threading, subprocess, time, gc
+import re, sys, os, base64, traceback, threading, subprocess, time, gc
 from pathlib import Path
 
 lock = threading.RLock()
@@ -108,7 +108,26 @@ def release():
         p.ready.wait(1)
         p.stdout.close()
 
-def transcribe(rate,data,partial=False):
+def dots(text):
+    return re.sub("…+", "...", text)
+
+def deliver(msg,mode,partial=False):
+    original=dots(msg)
+    if partial or not original or mode not in ("formal","yue"):
+        send("partial" if partial else "text",original)
+        return
+    send("editing",original)
+    try:
+        import editor
+        result=editor.edit(original,mode)
+        if result and dots(result).count("...")==original.count("..."):
+            send("edited",dots(result))
+            return
+    except Exception:
+        pass
+    send("fallback",original)
+
+def transcribe(rate,data,partial=False,mode="raw"):
     p=worker
     p.ready.wait()
     if p.failure: raise RuntimeError(p.failure)
@@ -121,12 +140,13 @@ def transcribe(rate,data,partial=False):
             send(kind)
             continue
         if kind!="text": raise RuntimeError(msg)
-        send("partial" if partial else "text",msg)
+        deliver(msg,mode,partial)
         return
 
 def listen():
     import sounddevice as sd
     stream=None
+    mode="raw"
     chunks=[]
     def capture(data,frames,timing,status):
         nonlocal lost
@@ -146,12 +166,20 @@ def listen():
         try:
             cmd=line.strip()
             if cmd=="quit": break
-            if cmd=="warm" and stream is None:
+            if cmd=="install-editor" and stream is None:
+                try:
+                    import editor
+                    editor.install()
+                    send("installed")
+                except Exception:
+                    send("installerror")
+            elif cmd=="warm" and stream is None:
                 launch()
             elif cmd=="sleep" and stream is None:
                 release()
                 send("asleep")
-            elif cmd=="start" and stream is None:
+            elif cmd in ("start","start raw","start yue","start formal") and stream is None:
+                mode=cmd.partition(" ")[2] or "raw"
                 chunks,lost=[],False
                 rate=int(sd.query_devices(kind="input")["default_samplerate"])
                 stream=sd.RawInputStream(samplerate=rate,channels=1,dtype="float32",callback=capture)
@@ -167,7 +195,7 @@ def listen():
                     send("idle")
                     continue
                 if not chunks: raise ValueError("未收到錄音")
-                try: transcribe(rate,b"".join(chunks),lost)
+                try: transcribe(rate,b"".join(chunks),lost,mode)
                 finally: chunks.clear()
         except Exception as ex:
             if stream is not None: stream.close()

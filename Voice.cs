@@ -97,10 +97,46 @@ class Voice : Form {
   until=seconds>0?DateTime.Now.AddSeconds(seconds):DateTime.MaxValue;
   if(!Visible)Show();
  }
- void Copy(){
+ string mode="raw",pendingMode="",original="";
+ readonly string modePath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"output-mode.txt");
+ readonly string aiPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ai");
+ bool EditorReady(){
+  return File.Exists(Path.Combine(aiPath,"ready-v1"))&&File.Exists(Path.Combine(aiPath,"model.gguf"))&&File.Exists(Path.Combine(aiPath,"b13893","llama-cli.exe"));
+ }
+ void SelectMode(string value){
+  try{File.WriteAllText(modePath,value);mode=value;}
+  catch(Exception ex){MessageBox.Show(ex.Message,"無法儲存輸出模式");}
+ }
+ void Modes(ContextMenuStrip menu){
+  string[] keys={"raw","yue","formal"};
+  string[] labels={"原汁原味","智能整理廣東話（口窒模式）","正式書面語"};
+  try{
+   string saved=File.ReadAllText(modePath).Trim();
+   if(Array.IndexOf(keys,saved)>=0&&EditorReady())mode=saved;
+  }catch{}
+  var group=new ToolStripMenuItem("輸出模式");
+  menu.Opening+=(s,e)=>{group.Enabled=phase=="idle";group.Text="輸出模式  ·  "+labels[Array.IndexOf(keys,mode)];};
+  for(int i=0;i<keys.Length;i++){
+   string key=keys[i];
+   var item=new ToolStripMenuItem(labels[i]);
+   group.DropDownOpening+=(s,e)=>item.Checked=key==mode;
+   item.Click+=(s,e)=>{
+    if(phase!="idle")return;
+    if(key!="raw"&&!EditorReady()){
+     if(MessageBox.Show("首次使用兩種整理模式需下載約 1.14 GB。之後喺本機離線處理，唔會上傳錄音或文字。下載期間暫停錄音。現在下載？","粵聲 · AI 整理",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+     if(phase!="idle")return;
+     pendingMode=key;phase="install";Status("下載 AI 整理元件…");Command("install-editor");
+    }else SelectMode(key);
+   };
+   group.DropDownItems.Add(item);
+  }
+  menu.Items.Add(group);
+ }
+ void Copy(bool raw=false){
   if(phase!="idle")return;
-  if(last.Length==0){Status("暫時未有文字",2);return;}
-  try{Clipboard.SetText(last);Status("已複製  ·  Ctrl + V 貼上",3);}
+  string value=raw?original:last;
+  if(value.Length==0){Status("暫時未有文字",2);return;}
+  try{Clipboard.SetText(value);Status("已複製  ·  Ctrl + V 貼上",3);}
   catch{Status("剪貼簿忙碌，請再試",3);}
  }
  void Idle(string msg){
@@ -137,11 +173,15 @@ class Voice : Form {
     }break;
    case "idle":Idle("錄音已取消");break;
    case "cpu":device="CPU";Status("顯示卡忙碌  ·  改用 CPU 轉錄");break;
-   case "partial":case "text":
+   case "installed":SelectMode(pendingMode);Idle("AI 整理已安裝  ·  F8 開始錄音");break;
+   case "installerror":Idle("下載失敗，已保留原有模式");MessageBox.Show("請檢查網絡及磁碟空間，再喺輸出模式重試。","粵聲");break;
+   case "editing":original=text;Status("正在本機整理文字…");break;
+   case "edited":case "fallback":case "partial":case "text":
     if(String.IsNullOrWhiteSpace(text)){Idle("聽唔清楚，請再試");break;}
+    if(p[0]!="edited")original=text;
     last=text;
     if(p[0]=="partial")Idle("錄音有中斷  ·  雙擊托盤圖示複製");
-    else if(TypeText(text))Idle("已輸入  ·  F8 再錄");
+    else if(TypeText(text))Idle(p[0]=="fallback"?"整理未通過檢查  ·  已輸入原文":"已輸入  ·  F8 再錄");
     else Idle("未能確認輸入位置  ·  雙擊圖示複製");
     break;
    case "error":active=false;device="休眠";Idle("錄音或轉錄失敗");MessageBox.Show(text,"粵聲");break;
@@ -159,7 +199,7 @@ class Voice : Form {
     if(!active){active=true;device="載入中";}
     win=GetForegroundWindow();field=Target();
     phase="starting";esc=RegisterHotKey(Handle,2,0x4000,27);
-    Status("正在開啟咪高峰…");Command("start");
+    Status("正在開啟咪高峰…");Command("start "+mode);
    }else if(phase=="record"||phase=="starting"){
     if(esc)UnregisterHotKey(Handle,2);
     phase="busy";Status(id==1?(device=="載入中"?"錄音完成  ·  等候模型載入":"正在轉錄  ·  "+device):"正在取消…");
@@ -178,8 +218,10 @@ class Voice : Form {
   Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-50);
   tray.Icon=normalIcon;
   var menu=new ContextMenuStrip();
+  Modes(menu);
+  menu.Items.Add("複製上次原文",null,(s,e)=>Copy(true));
   menu.Items.Add("複製上次文字",null,(s,e)=>Copy());
-  menu.Items.Add("清除上次文字",null,(s,e)=>{last="";});
+  menu.Items.Add("清除上次文字",null,(s,e)=>{if(phase=="idle")original=last="";});
   menu.Items.Add("編輯常用詞",null,(s,e)=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terms.txt")+"\""));
   menu.Items.Add(new ToolStripSeparator());
   var login=new LoginShortcut(Application.ExecutablePath);
@@ -199,7 +241,12 @@ class Voice : Form {
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Copy();tray.Visible=true;
   timer.Tick+=(s,e)=>{
    if(Due(minutes,idleTime.Elapsed,phase!="idle",active))Release();
-   if(phase=="record"){
+   if(phase=="install"){
+    try{
+     var part=new FileInfo(Path.Combine(aiPath,"model.gguf.part"));
+     if(part.Exists)label.Text="下載 AI 整理模型  ·  "+Math.Min(100,part.Length*100/1107409472L)+"%";
+    }catch(IOException){}
+   }else if(phase=="record"){
     TimeSpan t=DateTime.Now-started;
     Status("●  "+t.ToString(@"hh\:mm\:ss")+"   F8 完成"+(esc?"   Esc 取消":""));
    }else if(DateTime.Now>until&&Visible){Hide();tray.Text="粵聲  ·  F8 開始錄音  ·  "+device;}

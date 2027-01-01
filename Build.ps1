@@ -5,10 +5,10 @@ $null=New-Item -Force -ItemType Directory dist
 $csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:YueVoice.ico /resource:YueVoice.ico /resource:Recording.ico /r:Microsoft.CSharp.dll /out:dist\YueVoice.exe Voice.cs LoginShortcut.cs
 if($LASTEXITCODE){throw 'Compilation failed'}
-$files='README.md','terms.txt','engine.py','listener.py','requirements.txt','cuda.txt','model.sha256','dist\YueVoice.exe'
+$files='README.md','terms.txt','engine.py','listener.py','editor.py','requirements.txt','cuda.txt','model.sha256','dist\YueVoice.exe'
 $res=$files | ForEach-Object {"/resource:$_,$([IO.Path]::GetFileName($_))"}
 $flags=@('/target:winexe')
-$setup='YueVoice-Setup-1.3.0-x64.exe'
+$setup='YueVoice-Setup-1.4.0-x64.exe'
 if($Test){$flags=@('/target:exe','/define:TEST');$setup='TestRepair.exe'}
 & $csc /nologo /codepage:65001 /platform:x64 /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll @flags @res /win32icon:YueVoice.ico "/out:dist\$setup" Setup.cs LoginShortcut.cs
 if($LASTEXITCODE){throw 'Setup compilation failed'}

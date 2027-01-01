@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("YueVoice Setup")]
 [assembly: AssemblyProduct("YueVoice")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 class Setup:Form {
  [DllImport("nvcuda.dll", ExactSpelling=true)]
  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -23,7 +23,7 @@ class Setup:Form {
  volatile bool cancel;
  volatile Process child;
  System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer{Interval=600};
- Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.3",Font=new Font("Segoe UI",16,FontStyle.Bold)};
+ Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.4",Font=new Font("Segoe UI",16,FontStyle.Bold)};
  Label status=new Label{Left=26,Top=72,Width=480,Height=54};
  ProgressBar bar=new ProgressBar{Left=28,Top=134,Width=460,Height=10};
  Label detail=new Label{Left=26,Top=162,Width=470,Height=64,Text="首次安裝需要網絡連線，完成後可以離線使用。"};
@@ -149,7 +149,7 @@ class Setup:Form {
    Get("https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/"+name,At("model/"+name),row.Substring(0,64));
   }
   Step(88,"檢查離線引擎");
-  foreach(string f in new[]{"engine.py","listener.py","README.md","YueVoice.exe"})Extract(f,At(f));
+  foreach(string f in new[]{"engine.py","listener.py","editor.py","README.md","YueVoice.exe"})Extract(f,At(f));
   if(!File.Exists(At("terms.txt")))Extract("terms.txt",At("terms.txt"));
   File.WriteAllText(At("device.txt"),gpu?"auto":"cpu");
   Run(At(@"runtime\Scripts\python.exe"),"-X utf8 -c \"import engine,sounddevice; import av\"");
