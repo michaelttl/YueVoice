@@ -6,3 +6,9 @@ __pycache__/
 *.wav
 *.exe
 .env
+ai/
+preferences.ini
+owned.txt
+output-mode.txt
+device.txt
+sleep-minutes.txt

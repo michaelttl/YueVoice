@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("YueVoice Setup")]
 [assembly: AssemblyProduct("YueVoice")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 class Setup:Form {
  [DllImport("nvcuda.dll", ExactSpelling=true)]
  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -23,7 +23,7 @@ class Setup:Form {
  volatile bool cancel;
  volatile Process child;
  System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer{Interval=600};
- Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.5",Font=new Font("Segoe UI",16,FontStyle.Bold)};
+ Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.6",Font=new Font("Segoe UI",16,FontStyle.Bold)};
  Label status=new Label{Left=26,Top=72,Width=480,Height=54};
  ProgressBar bar=new ProgressBar{Left=28,Top=134,Width=460,Height=10};
  Label detail=new Label{Left=26,Top=162,Width=470,Height=64,Text="首次安裝需要網絡連線，完成後可以離線使用。"};
@@ -54,7 +54,7 @@ class Setup:Form {
   };
   Shown+=(s,e)=>new Thread(Install){IsBackground=true}.Start();
  }
- string At(string f){return Path.Combine(root,f);}
+ string At(string f){return root==Assets.Root?Assets.PathOf(f):Path.Combine(root,f);}
  void Step(int n,string text){
   if(cancel)throw new OperationCanceledException();
   stage=text;
@@ -118,7 +118,10 @@ class Setup:Form {
   }catch{warnings+="舊版 CUDA 元件未能移除。";}
  }
  void Prepare(bool gpu){
+  Assets.Root=root;
   Directory.CreateDirectory(root);
+  foreach(string name in Assets.Files)Assets.PathOf(name);
+  if(!Directory.Exists(At("python"))&&!Directory.Exists(At("runtime")))File.WriteAllText(At("python.new"),"");
   Step(5,"檢查 Windows 執行庫");
   if(!File.Exists(Path.Combine(Environment.SystemDirectory,"msvcp140.dll"))||!File.Exists(Path.Combine(Environment.SystemDirectory,"vcruntime140_1.dll"))){
    const string sha="CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B";
@@ -149,27 +152,59 @@ class Setup:Form {
    Get("https://huggingface.co/Systran/faster-whisper-large-v3/resolve/edaa852ec7e145841d8ffdb056a99866b5f0a478/"+name,At("model/"+name),row.Substring(0,64));
   }
   Step(88,"檢查離線引擎");
-  foreach(string f in new[]{"engine.py","listener.py","editor.py","README.md","YueVoice.exe"})Extract(f,At(f));
+  foreach(string f in Assets.Files)Extract(f,At(f));
   if(!File.Exists(At("terms.txt")))Extract("terms.txt",At("terms.txt"));
   File.WriteAllText(At("device.txt"),gpu?"auto":"cpu");
   Run(At(@"runtime\Scripts\python.exe"),"-X utf8 -c \"import engine,sounddevice; import av\"");
+  Run(At(@"runtime\Scripts\python.exe"),"-X utf8 inventory.py collect");
  }
  void Install(){
   try{
    bool fresh=!File.Exists(At("YueVoice.exe"));
-   Prepare(Cuda());
+   bool force=File.Exists(At("preferences.ini"))&&Array.IndexOf(File.ReadAllLines(At("preferences.ini")),"cpu=1")>=0;
+   Prepare(!force&&Cuda());
+   Step(94,"登記 Windows 解除安裝資料");
+   Assets.Register();
    Step(96,"建立捷徑");
    Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"開始功能表");
    Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"桌面");
    if(fresh)try{new LoginShortcut(At("YueVoice.exe")).Set(true);}catch{warnings+="登入啟動捷徑未能建立。";}
    Process.Start(new ProcessStartInfo(At("YueVoice.exe")){WorkingDirectory=root});
-   Step(100,"安裝完成  ·  等候引擎就緒後按 F8");
+   Step(100,"安裝完成  ·  錄音快捷鍵預設為 F8");
    Invoke((Action)(()=>detail.Text=warnings+"\n"+root));
   }catch(OperationCanceledException){Invoke((Action)(()=>{status.Text="安裝已停止";detail.Text=root;}));}
   catch(Exception ex){
    string msg=stage+"\n"+ex.Message;
    Invoke((Action)(()=>{status.Text="未完成安裝，修正後可重新執行。";detail.Text=root;MessageBox.Show(this,msg,Text);}));
   }finally{Invoke((Action)(()=>{done=true;close.Enabled=true;}));}
+ }
+ bool ChooseLocation(){
+  string registered=Assets.Registered();
+  if(!String.IsNullOrEmpty(registered)&&Directory.Exists(registered)&&File.Exists(Path.Combine(registered,"listener.py")))root=registered;
+  else if(!File.Exists(At("YueVoice.exe"))){
+   foreach(var dir in new[]{Environment.SpecialFolder.Startup,Environment.SpecialFolder.DesktopDirectory}){
+    string folder=Environment.GetFolderPath(dir);
+    if(String.IsNullOrEmpty(folder))continue;
+    string link=Path.Combine(folder,"粵聲 YueVoice.lnk");
+    if(!File.Exists(link))continue;
+    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+    string exe=shell.CreateShortcut(link).TargetPath;
+    if(String.IsNullOrEmpty(exe)||!Path.IsPathRooted(exe)||new Uri(exe).IsUnc||!File.Exists(exe)||Path.GetFileName(exe)!="YueVoice.exe")continue;
+    string old=Path.GetDirectoryName(exe);
+    if(!File.Exists(Path.Combine(old,"listener.py"))||!File.Exists(Path.Combine(old,"engine.py"))||!File.Exists(Path.Combine(old,@"runtime\pyvenv.cfg")))continue;
+    if(FileVersionInfo.GetVersionInfo(exe).ProductName!="粵聲 YueVoice")continue;
+    if(MessageBox.Show("偵測到非預設位置嘅舊版。確認信任並原位更新？\n"+old,Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return false;
+    root=old;break;
+   }
+  }
+  if(File.Exists(At("YueVoice.exe"))){
+   var info=FileVersionInfo.GetVersionInfo(At("YueVoice.exe"));
+   var version=new Version(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart,info.FilePrivatePart);
+   var target=typeof(Setup).Assembly.GetName().Version;
+   if(version>target){MessageBox.Show("已安裝較新版本，已取消降級。");return false;}
+   if(version==target&&MessageBox.Show("已安裝相同版本。要核對及修復現有安裝？",Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return false;
+  }
+  return true;
  }
  [STAThread] static void Main(string[] args){
 #if TEST
@@ -178,6 +213,9 @@ class Setup:Form {
   if(!File.Exists(t.At("測試 Desktop/YueVoice.lnk")))throw new Exception(t.warnings);
   t.Shortcut(t.At("terms.txt"),"blocked");
   if(!t.warnings.Contains("blocked"))throw new Exception("missing warning");
+  Assets.Register();
+  if(Assets.Registered()!=t.root||!Assets.Verify("model"))throw new Exception("Registration or model");
+  Assets.Unregister();
   Console.WriteLine("PASS");
 #else
   bool first;
@@ -187,7 +225,7 @@ class Setup:Form {
    if(Mutex.TryOpenExisting(@"Local\YueVoiceLocalV1",out app)){
     app.Dispose();MessageBox.Show("請先右擊通知區粵聲圖示，退出後再安裝。");return;
    }
-   Application.EnableVisualStyles();Application.Run(new Setup());
+   Application.EnableVisualStyles();var setup=new Setup();if(setup.ChooseLocation())Application.Run(setup);
   }
 #endif
  }

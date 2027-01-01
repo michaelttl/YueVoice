@@ -1,0 +1,9 @@
+# 粵聲私隱說明 / Privacy
+
+錄音、轉錄、繁簡轉換及 AI 整理全程在本機進行。粵聲不會將錄音、文字、設定或詞庫上傳至伺服器，亦不會主動保存音訊檔或建立逐字稿日誌。最近一次原文與輸出會留在記憶體，方便複製，直至取代、清除或退出。模型休眠不會清除上次文字。
+
+本機會保留模型、依賴、下載暫存、個人設定、terms.txt 詞庫、engine.status（快捷鍵、就緒狀態、程序編號）、owned.txt（安裝檔案相對路徑）、捷徑及 Windows 安裝登記。程式不會自動查詢更新。安裝或你選擇下載、修復及打開外部連結時，相關網站會收到正常網絡請求，包括 IP 地址。作業系統、剪貼簿歷程、備份和接收文字的應用程式可能另行保存或同步資料。
+
+Audio, transcription, script conversion and editing run locally. YueVoice does not upload audio, text, preferences or vocabulary, save recording files or log transcripts. The last original and result stay in memory for copying until replaced, cleared or closed, including during model sleep.
+
+Local data includes models, dependencies, caches, settings, vocabulary, a readiness file (shortcut, state and process ID), a relative file inventory, shortcuts and Windows installation metadata. No automatic update queries. Setup, requested downloads, repairs and external links make ordinary web requests that expose your IP address. Windows, clipboard history, backups and destination apps can retain or sync data separately.

@@ -69,7 +69,7 @@ def launch():
     with lock:
         if worker is not None: return
         started=time.perf_counter()
-        args=[sys.executable,"-X","utf8","-u",str(Path(__file__).resolve()),"--engine"]
+        args=[sys.executable,"-B","-X","utf8","-u",str(Path(__file__).resolve()),"--engine"]
         if "--cpu" in sys.argv: args.append("--cpu")
         p=worker=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
         p.ready=threading.Event()
@@ -112,9 +112,17 @@ def dots(text):
     return re.sub("…+", "...", text)
 
 def deliver(msg,mode,partial=False):
+    simple=mode.endswith(" simplified")
+    mode=mode.split(" ")[0]
+    def output(kind,text):
+        if simple:
+            from opencc import OpenCC
+            text=OpenCC("hk2s").convert(text)
+        send(kind,text)
     original=dots(msg)
     if partial or not original or mode not in ("formal","yue"):
-        send("partial" if partial else "text",original)
+        if simple:send("source",original)
+        output("partial" if partial else "text",original)
         return
     send("editing",original)
     try:
@@ -123,11 +131,11 @@ def deliver(msg,mode,partial=False):
             if total>1:send("progress",str(i)+" / "+str(total))
         result,kept=editor.edit_long(original,mode,progress)
         if result:
-            send(("fallback" if result==original else "mixed") if kept else "edited",result)
+            output(("fallback" if result==original else "mixed") if kept else "edited",result)
             return
     except Exception:
         pass
-    send("fallback",original)
+    output("fallback",original)
 
 def transcribe(rate,data,partial=False,mode="raw"):
     p=worker
@@ -180,7 +188,7 @@ def listen():
             elif cmd=="sleep" and stream is None:
                 release()
                 send("asleep")
-            elif cmd in ("start","start raw","start yue","start formal") and stream is None:
+            elif cmd in ("start","start raw","start yue","start formal","start raw simplified","start yue simplified","start formal simplified") and stream is None:
                 mode=cmd.partition(" ")[2] or "raw"
                 chunks,lost=[],False
                 rate=int(sd.query_devices(kind="input")["default_samplerate"])

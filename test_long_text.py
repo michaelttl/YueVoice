@@ -39,6 +39,13 @@ class LongText(unittest.TestCase):
         with patch.object(editor,"_edit_piece",return_value="唔好改 API 5.3。"):
             self.assertEqual(editor.edit("唔好改 API 3.5。","formal"),"唔好改 API 3.5。")
 
+    def test_simplified(self):
+        for mode in ("raw","formal","yue"):
+            with patch.object(listener,"send") as send,patch.object(editor,"edit_long",return_value=("開會 API 3.5",False)):
+                listener.deliver("聽日…","%s simplified"%mode)
+                self.assertEqual(send.call_args_list[0].args[1],"聽日...")
+                self.assertEqual(send.call_args.args[1],"听日..." if mode=="raw" else "开会 API 3.5")
+
     def test_unedited(self):
         with patch.object(listener,"send") as send,patch.object(editor,"edit_long") as edit:
             listener.deliver("三點…","raw")
