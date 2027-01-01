@@ -1,0 +1,51 @@
+name: Windows build and tests
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Install test-only dependency
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r ci/test-requirements.txt
+      - name: Check Python and run offline tests
+        run: |
+          python -X utf8 -m compileall -q engine.py editor.py listener.py inventory.py
+          if ($LASTEXITCODE) { throw 'Python syntax error' }
+          python -X utf8 -m unittest discover -v
+      - name: Compile application, uninstaller and setup
+        run: .\Build.ps1
+      - name: Verify version, payload and checksum
+        run: .\ci\Verify.ps1
+      - name: Archive unsigned build for review
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-windows-x64-${{ github.sha }}
+          path: |
+            dist/YueVoice.exe
+            dist/Uninstall.exe
+            dist/YueVoice-Setup-*-x64.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
