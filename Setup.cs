@@ -110,6 +110,13 @@ class Setup:Form {
    if(!File.Exists(path))throw new IOException();
   }catch{warnings+=label+"捷徑未能建立。";}
  }
+ void CleanCuda(string uv){
+  string libs=At(@"runtime\Lib\site-packages\nvidia");
+  if(!Directory.Exists(libs)||!File.Exists(At(@"runtime\pyvenv.cfg")))return;
+  try{
+   Run(uv,@"pip uninstall --python runtime\Scripts\python.exe nvidia-cublas-cu12 nvidia-cudnn-cu12");
+  }catch{warnings+="舊版 CUDA 元件未能移除。";}
+ }
  void Prepare(bool gpu){
   Directory.CreateDirectory(root);
   Step(5,"檢查 Windows 執行庫");
@@ -131,6 +138,7 @@ class Setup:Form {
   Extract("cuda.txt",At("cuda.txt"));
   string pip=@"pip install --only-binary :all: --python runtime\Scripts\python.exe -r ";
   Run(uv,pip+"requirements.txt");
+  if(!gpu && !File.Exists(Path.Combine(Environment.SystemDirectory,"nvcuda.dll")))CleanCuda(uv);
   if(gpu)try{Run(uv,pip+"cuda.txt");}catch{gpu=false;warnings+="加速元件未能安裝，改用 CPU。";}
   Directory.CreateDirectory(At("model"));
   Extract("model.sha256",At("model.sha256"));
@@ -164,7 +172,7 @@ class Setup:Form {
  }
  [STAThread] static void Main(string[] args){
 #if TEST
-  var t=new Setup();t.root=Path.GetFullPath(args[0]);t.Prepare(false);
+  var t=new Setup();t.root=Path.GetFullPath(args[0]);t.Prepare(false);t.CleanCuda(t.At(@"tools\uv.exe"));
   t.Shortcut(t.At("測試 Desktop"),"desktop");
   if(!File.Exists(t.At("測試 Desktop/YueVoice.lnk")))throw new Exception(t.warnings);
   t.Shortcut(t.At("terms.txt"),"blocked");

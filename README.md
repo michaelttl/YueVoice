@@ -15,3 +15,4 @@ Windows 11 x64 廣東話語音輸入。F8 開始錄音，再按 F8 轉錄並輸�
 ## 建置
 在 Windows PowerShell 執行 .\Build.ps1。輸出位於 dist。原碼包不含模型、Python 環境或已編譯程式。
 使用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)、[Whisper Large V3](https://huggingface.co/Systran/faster-whisper-large-v3)、OpenCC、sounddevice 及 NVIDIA 運算庫。各依賴及模型按原授權條款使用。
+CPU 版安裝目錄約 3.3 GiB，模型約佔 2.88 GiB。無 NVIDIA 驅動時，修復安裝會移除粵聲專用虛擬環境內舊版嘅 cuBLAS 同 cuDNN 套件，唔會更改系統驅動。
