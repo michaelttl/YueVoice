@@ -1,4 +1,4 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $version=(Get-Item dist\YueVoice.exe).VersionInfo.ProductVersion
 if ($version -notmatch '^\d+\.\d+\.\d+$') {throw 'Invalid product version'}
@@ -8,7 +8,7 @@ $setup=Get-Item "dist\$name"
 foreach ($file in @($setup,(Get-Item dist\YueVoice.exe),(Get-Item dist\Uninstall.exe))) {
     $info=$file.VersionInfo
     if ($info.ProductName -ne '粵聲 YueVoice' -or $info.ProductVersion -ne $version -or $info.FileVersion -ne "$version.0") {
-        throw "Invalid executable metadata $file"
+        throw "Invalid executable metadata $file ($($info.ProductName), $($info.FileVersion), $($info.ProductVersion))"
     }
 }
 if ((Get-Content dist\SHA256SUMS.txt -Raw).Trim() -cne "$((Get-FileHash $setup.FullName).Hash)  $name") {throw 'Installer hash mismatch'}
