@@ -35,6 +35,8 @@ class Voice : Form {
   }
   return win==GetForegroundWindow()&&field==Target()&&SendInput((uint)a.Length,a,40)==a.Length;
  }
+ readonly Icon normalIcon=new Icon(typeof(Voice).Assembly.GetManifestResourceStream("YueVoice.ico"),32,32);
+ readonly Icon recordingIcon=new Icon(typeof(Voice).Assembly.GetManifestResourceStream("Recording.ico"),32,32);
  NotifyIcon tray=new NotifyIcon();
  Process worker;
  string phase="loading",last="",device="";
@@ -58,7 +60,7 @@ class Voice : Form {
  }
  void Idle(string msg){
   if(esc){UnregisterHotKey(Handle,2);esc=false;}
-  phase="idle";tray.Icon=SystemIcons.Information;
+  phase="idle";tray.Icon=normalIcon;
   Status(msg,3);
  }
  void Reply(string line){
@@ -69,7 +71,7 @@ class Voice : Form {
    case "ready":device=text=="cuda"?"GPU":"CPU";try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"engine.status"),"F8 ready "+device+" "+Process.GetCurrentProcess().Id);}catch{}Idle(device+" 就緒  ·  F8 開始錄音");break;
    case "record":
     if(phase=="starting"){
-     started=DateTime.Now;phase="record";tray.Icon=SystemIcons.Warning;
+     started=DateTime.Now;phase="record";tray.Icon=recordingIcon;
      Status("●  錄音中  ·  F8 完成");
     }break;
    case "idle":Idle("錄音已取消");break;
@@ -112,11 +114,24 @@ class Voice : Form {
   Controls.Add(label);ClientSize=new Size(385,54);
   var area=Screen.PrimaryScreen.WorkingArea;
   Location=new Point(area.Left+(area.Width-Width)/2,area.Bottom-Height-50);
-  tray.Icon=SystemIcons.Information;
+  tray.Icon=normalIcon;
   var menu=new ContextMenuStrip();
   menu.Items.Add("複製上次文字",null,(s,e)=>Copy());
   menu.Items.Add("清除上次文字",null,(s,e)=>{last="";});
   menu.Items.Add("編輯常用詞",null,(s,e)=>Process.Start("notepad.exe","\""+Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terms.txt")+"\""));
+  menu.Items.Add(new ToolStripSeparator());
+  var login=new LoginShortcut(Application.ExecutablePath);
+  var toggle=new ToolStripMenuItem("登入 Windows 時自動啟動");
+  menu.Opening+=(s,e)=>{
+   try{toggle.Checked=login.Enabled;toggle.Enabled=true;toggle.Text="登入 Windows 時自動啟動";}
+   catch{toggle.Checked=false;toggle.Enabled=false;toggle.Text="無法讀取登入啟動設定";}
+  };
+  toggle.Click+=(s,e)=>{
+   try{login.Set(!toggle.Checked);toggle.Checked=login.Enabled;}
+   catch(Exception ex){MessageBox.Show(ex.Message,"未能更改登入啟動設定");}
+  };
+  menu.Items.Add(toggle);
+  menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("退出粵聲",null,(s,e)=>Close());
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Copy();tray.Visible=true;
   timer.Tick+=(s,e)=>{
@@ -140,7 +155,7 @@ class Voice : Form {
   try{worker.Start();worker.BeginOutputReadLine();}catch(Exception ex){MessageBox.Show(ex.Message);Close();}
  }
  protected override void OnFormClosing(FormClosingEventArgs e){
-  closing=true;timer.Stop();tray.Dispose();
+  closing=true;timer.Stop();tray.Dispose();normalIcon.Dispose();recordingIcon.Dispose();
   UnregisterHotKey(Handle,1);UnregisterHotKey(Handle,2);
   try{if(worker!=null&&!worker.HasExited){worker.StandardInput.Close();if(!worker.WaitForExit(800))worker.Kill();}}catch{}
   base.OnFormClosing(e);

@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("YueVoice Setup")]
 [assembly: AssemblyProduct("YueVoice")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 class Setup:Form {
  [DllImport("nvcuda.dll", ExactSpelling=true)]
  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -23,13 +23,13 @@ class Setup:Form {
  volatile bool cancel;
  volatile Process child;
  System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer{Interval=600};
- Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.1",Font=new Font("Segoe UI",16,FontStyle.Bold)};
+ Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.2",Font=new Font("Segoe UI",16,FontStyle.Bold)};
  Label status=new Label{Left=26,Top=72,Width=480,Height=54};
  ProgressBar bar=new ProgressBar{Left=28,Top=134,Width=460,Height=10};
  Label detail=new Label{Left=26,Top=162,Width=470,Height=64,Text="首次安裝需要網絡連線，完成後可以離線使用。"};
  Button close=new Button{Text="完成",Left=391,Top=222,Width=95,Height=32,Enabled=false};
  Setup(){
-  Text="安裝粵聲";Font=new Font("Microsoft JhengHei UI",10);StartPosition=FormStartPosition.CenterScreen;
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Text="安裝粵聲";Font=new Font("Microsoft JhengHei UI",10);StartPosition=FormStartPosition.CenterScreen;
   ClientSize=new Size(520,272);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
   Controls.AddRange(new Control[]{title,status,bar,detail,close});
   close.Click+=(s,e)=>Close();
@@ -156,11 +156,12 @@ class Setup:Form {
  }
  void Install(){
   try{
+   bool fresh=!File.Exists(At("YueVoice.exe"));
    Prepare(Cuda());
    Step(96,"建立捷徑");
    Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"開始功能表");
    Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"桌面");
-   Shortcut(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"登入啟動");
+   if(fresh)try{new LoginShortcut(At("YueVoice.exe")).Set(true);}catch{warnings+="登入啟動捷徑未能建立。";}
    Process.Start(new ProcessStartInfo(At("YueVoice.exe")){WorkingDirectory=root});
    Step(100,"安裝完成  ·  等候引擎就緒後按 F8");
    Invoke((Action)(()=>detail.Text=warnings+"\n"+root));
