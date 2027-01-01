@@ -40,7 +40,52 @@ class Voice : Form {
  NotifyIcon tray=new NotifyIcon();
  Process worker;
  string phase="loading",last="",device="";
- bool closing,esc;
+ bool closing,esc,active;
+ int minutes=5;
+ readonly Stopwatch idleTime=new Stopwatch();
+ string lastLoad="";
+ readonly string setting=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sleep-minutes.txt");
+ static readonly int[] choices={-1,1,5,15,0};
+ static bool Due(int delay,TimeSpan elapsed,bool inUse,bool loaded){
+  return loaded&&!inUse&&delay>=0&&elapsed>=TimeSpan.FromMinutes(delay);
+ }
+ void Release(){
+  if(phase!="idle"||!active)return;
+  active=false;device="休眠";Command("sleep");
+  tray.Text="粵聲  ·  休眠中  ·  F8 開始錄音";
+ }
+ void PowerMenu(ContextMenuStrip menu){
+  try{
+   int n=int.Parse(File.ReadAllText(setting));
+   if(Array.IndexOf(choices,n)>=0)minutes=n;
+  }catch{}
+  var power=new ToolStripMenuItem("智能休眠");
+  var info=new ToolStripMenuItem(){Enabled=false};
+  power.DropDownItems.Add(info);
+  power.DropDownItems.Add(new ToolStripSeparator());
+  foreach(int value in choices){
+   int n=value;
+   var option=new ToolStripMenuItem(n<0?"保持載入":n==0?"每次完成後立即釋放":"閒置 "+n+" 分鐘");
+   option.Click+=(s,e)=>{
+    try{File.WriteAllText(setting,n.ToString());}
+    catch(Exception ex){MessageBox.Show(ex.Message,"無法儲存設定");return;}
+    minutes=n;
+    if(minutes<0&&phase=="idle"&&!active){active=true;device="載入中";Command("warm");}
+    if(Due(minutes,idleTime.Elapsed,phase!="idle",active))Release();
+   };
+   power.DropDownOpening+=(s,e)=>option.Checked=n==minutes;
+   power.DropDownItems.Add(option);
+  }
+  power.DropDownItems.Add(new ToolStripSeparator());
+  var release=new ToolStripMenuItem("立即釋放模型");
+  release.Click+=(s,e)=>Release();
+  power.DropDownOpening+=(s,e)=>{
+   info.Text="模型："+device+lastLoad;
+   release.Enabled=phase=="idle"&&active;
+  };
+  power.DropDownItems.Add(release);
+  menu.Items.Add(power);
+ }
  DateTime started;
  System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=250};
  DateTime until=DateTime.MaxValue;
@@ -60,7 +105,8 @@ class Voice : Form {
  }
  void Idle(string msg){
   if(esc){UnregisterHotKey(Handle,2);esc=false;}
-  phase="idle";tray.Icon=normalIcon;
+  phase="idle";tray.Icon=normalIcon;idleTime.Restart();
+  if(minutes==0)Release();
   Status(msg,3);
  }
  void Reply(string line){
@@ -68,7 +114,22 @@ class Voice : Form {
   string[] p=line.Split(new[]{' '},2);
   string text=p.Length<2?"":Encoding.UTF8.GetString(Convert.FromBase64String(p[1]));
   switch(p[0]){
-   case "ready":device=text=="cuda"?"GPU":"CPU";try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"engine.status"),"F8 ready "+device+" "+Process.GetCurrentProcess().Id);}catch{}Idle(device+" 就緒  ·  F8 開始錄音");break;
+   case "loaded":
+    if(active){
+     string[] parts=text.Split(' ');
+     device=parts[0]=="cuda"?"GPU":"CPU";
+     lastLoad="  ·  上次載入 "+parts[1]+" 秒";
+     if(phase=="busy")Status("正在轉錄  ·  "+device);
+     if(phase=="idle")tray.Text="粵聲  ·  F8 開始錄音  ·  "+device;
+    }
+    break;
+   case "loadfailed":
+    if(active&&phase=="idle"){Release();MessageBox.Show(text,"模型載入失敗");}
+    break;
+   case "asleep":break;
+   case "ready":device="休眠";try{File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"engine.status"),"F8 ready "+device+" "+Process.GetCurrentProcess().Id);}catch{}Idle("粵聲就緒  ·  F8 開始錄音");
+    if(minutes<0){active=true;device="載入中";Command("warm");}
+    break;
    case "record":
     if(phase=="starting"){
      started=DateTime.Now;phase="record";tray.Icon=recordingIcon;
@@ -83,7 +144,7 @@ class Voice : Form {
     else if(TypeText(text))Idle("已輸入  ·  F8 再錄");
     else Idle("未能確認輸入位置  ·  雙擊圖示複製");
     break;
-   case "error":Idle("錄音或轉錄失敗");MessageBox.Show(text,"粵聲");break;
+   case "error":active=false;device="休眠";Idle("錄音或轉錄失敗");MessageBox.Show(text,"粵聲");break;
    case "fatal":MessageBox.Show(text,"粵聲啟動失敗");Close();break;
   }
  }
@@ -95,12 +156,13 @@ class Voice : Form {
   if(m.Msg==0x312){
    int id=m.WParam.ToInt32();
    if(id==1&&phase=="idle"){
+    if(!active){active=true;device="載入中";}
     win=GetForegroundWindow();field=Target();
     phase="starting";esc=RegisterHotKey(Handle,2,0x4000,27);
     Status("正在開啟咪高峰…");Command("start");
    }else if(phase=="record"||phase=="starting"){
     if(esc)UnregisterHotKey(Handle,2);
-    phase="busy";Status(id==1?"正在轉錄  ·  "+device:"正在取消…");
+    phase="busy";Status(id==1?(device=="載入中"?"錄音完成  ·  等候模型載入":"正在轉錄  ·  "+device):"正在取消…");
     Command(id==1?"stop":"cancel");
    }
   }
@@ -131,10 +193,12 @@ class Voice : Form {
    catch(Exception ex){MessageBox.Show(ex.Message,"未能更改登入啟動設定");}
   };
   menu.Items.Add(toggle);
+  PowerMenu(menu);
   menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("退出粵聲",null,(s,e)=>Close());
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Copy();tray.Visible=true;
   timer.Tick+=(s,e)=>{
+   if(Due(minutes,idleTime.Elapsed,phase!="idle",active))Release();
    if(phase=="record"){
     TimeSpan t=DateTime.Now-started;
     Status("●  "+t.ToString(@"hh\:mm\:ss")+"   F8 完成"+(esc?"   Esc 取消":""));
@@ -144,7 +208,7 @@ class Voice : Form {
  }
  void Begin(){
   if(!RegisterHotKey(Handle,1,0x4000,119)){MessageBox.Show("F8 已被其他程式使用，請釋放後再開。","粵聲");Close();return;}
-  Status("粵聲  ·  載入離線模型…");
+  Status("粵聲  ·  準備錄音…");
   string dir=AppDomain.CurrentDomain.BaseDirectory;
   worker=new Process{StartInfo=new ProcessStartInfo(Path.Combine(dir,@"runtime\Scripts\python.exe"),"-X utf8 -u listener.py"){
     WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
@@ -169,5 +233,3 @@ class Voice : Form {
   }
  }
 }
-
-

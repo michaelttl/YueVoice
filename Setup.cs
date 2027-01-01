@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("YueVoice Setup")]
 [assembly: AssemblyProduct("YueVoice")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 class Setup:Form {
  [DllImport("nvcuda.dll", ExactSpelling=true)]
  [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -23,7 +23,7 @@ class Setup:Form {
  volatile bool cancel;
  volatile Process child;
  System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer{Interval=600};
- Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.2",Font=new Font("Segoe UI",16,FontStyle.Bold)};
+ Label title=new Label{Left=25,Top=20,Width=480,Height=38,Text="粵聲   /   YueVoice     1.3",Font=new Font("Segoe UI",16,FontStyle.Bold)};
  Label status=new Label{Left=26,Top=72,Width=480,Height=54};
  ProgressBar bar=new ProgressBar{Left=28,Top=134,Width=460,Height=10};
  Label detail=new Label{Left=26,Top=162,Width=470,Height=64,Text="首次安裝需要網絡連線，完成後可以離線使用。"};
