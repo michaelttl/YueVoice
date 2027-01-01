@@ -19,7 +19,9 @@ try:
         m=e.load(device)
         list(m.transcribe(np.zeros(16000,dtype=np.float32),language="yue",beam_size=1,temperature=0.0)[0])
         return m
-    device="cpu" if "--cpu" in sys.argv else "cuda"
+    config=e.ROOT/"device.txt"
+    cpu="--cpu" in sys.argv or (config.exists() and config.read_text().strip()=="cpu")
+    device="cpu" if cpu else "cuda"
     try:model=warm(device)
     except Exception:
         if device=="cpu":raise
@@ -74,4 +76,3 @@ try:
     if stream is not None:stream.close()
 except Exception:
     send("fatal",traceback.format_exc()[-900:])
-
