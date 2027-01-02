@@ -23,3 +23,9 @@ foreach ($entry in $expected) {
     } finally {$stream.Dispose()}
 }
 Write-Output "Verified $name and $($expected.Count) resources."
+
+$csc="$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $csc /nologo /codepage:65001 /platform:x64 /r:dist\YueVoice.exe /out:dist\FeaturesTest.exe ci\FeaturesTest.cs
+if($LASTEXITCODE){throw 'Feature test compilation failed'}
+& .\dist\FeaturesTest.exe
+if($LASTEXITCODE){throw 'Feature tests failed'}

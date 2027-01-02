@@ -12,3 +12,6 @@ owned.txt
 output-mode.txt
 device.txt
 sleep-minutes.txt
+
+rules.json
+YueVoice-Settings*.json

@@ -10,7 +10,7 @@ internal sealed class LoginShortcut {
   folder=directory;
  }
  List<string> Owned(){
-  if(String.IsNullOrWhiteSpace(folder))throw new IOException("找不到 Windows 啟動資料夾。");
+  if(String.IsNullOrWhiteSpace(folder))throw new IOException(L.T("找不到 Windows 啟動資料夾。"));
   var result=new List<string>();
   dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
   foreach(string name in new[]{"YueVoice.lnk","粵聲 YueVoice.lnk"}){
@@ -27,11 +27,11 @@ internal sealed class LoginShortcut {
   }else if(existing.Count==0){
    Directory.CreateDirectory(folder);
    string path=Path.Combine(folder,"YueVoice.lnk");
-   if(File.Exists(path))throw new IOException("已有同名捷徑指向另一個程式。");
+   if(File.Exists(path))throw new IOException(L.T("已有同名捷徑指向另一個程式。"));
    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
    dynamic link=shell.CreateShortcut(path);
    link.TargetPath=exe;link.WorkingDirectory=Path.GetDirectoryName(exe);link.Save();
   }
-  if(Enabled!=enable)throw new IOException("未能儲存登入啟動設定。");
+  if(Enabled!=enable)throw new IOException(L.T("未能儲存登入啟動設定。"));
  }
 }

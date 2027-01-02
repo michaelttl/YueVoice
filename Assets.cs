@@ -8,9 +8,9 @@ using System.Security.Cryptography;
 using System.Windows.Forms;
 
 internal static class Assets {
- internal const string Version="1.6.0", Repo="https://github.com/michaelttl/YueVoice";
+ internal const string Version="1.7.0", Repo="https://github.com/michaelttl/YueVoice";
 #if TEST
- internal const string Key=@"Software\YueVoice-Installer-Test-160";
+ internal const string Key=@"Software\YueVoice-Installer-Test-170";
 #else
  internal const string Key=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\YueVoice";
 #endif
@@ -19,17 +19,17 @@ internal static class Assets {
  internal static readonly string[] Temp="uv.zip uv.zip.part vc.exe vc.exe.part ai/llama.zip ai/llama.zip.part ai/model.gguf.part".Split(' ');
  internal static string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
  internal static string PathOf(string rel,HashSet<string> checkedDirs=null){
-  if(String.IsNullOrWhiteSpace(rel)||rel.Contains(":")||Path.IsPathRooted(rel))throw new IOException("無效路徑");
+  if(String.IsNullOrWhiteSpace(rel)||rel.Contains(":")||Path.IsPathRooted(rel))throw new IOException(L.T("無效路徑"));
   string p=Root;
   var split=rel.Split('/','\\');
   int index=0;
   foreach(string part in split){
-   if(part.Length==0||part=="."||part==".."||part.EndsWith(".")||part.Trim()!=part)throw new IOException("無效路徑");
+   if(part.Length==0||part=="."||part==".."||part.EndsWith(".")||part.Trim()!=part)throw new IOException(L.T("無效路徑"));
    p=Path.Combine(p,part);
    bool parent=++index<split.Length;
    if(parent&&checkedDirs!=null&&checkedDirs.Contains(p))continue;
    try{
-    if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new IOException("略過連結 "+rel);
+    if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new IOException(L.T("略過連結 ")+rel);
     if(parent&&checkedDirs!=null)checkedDirs.Add(p);
    }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
   }
@@ -95,7 +95,7 @@ internal static class Assets {
   }catch(IOException){}
  }
  internal static IEnumerable<string> All(){
-  return new[]{"runtime","cuda","cache","model","ai","core"}.SelectMany(Names).Concat(Settings).Concat(new[]{"terms.txt"});
+  return new[]{"runtime","cuda","cache","model","ai","core"}.SelectMany(Names).Concat(Settings).Concat(new[]{"terms.txt","rules.json"});
  }
  internal static string Registered(){
   using(var key=Registry.CurrentUser.OpenSubKey(Key))return key==null?null:key.GetValue("InstallLocation") as string;

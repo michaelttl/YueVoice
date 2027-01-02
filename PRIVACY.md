@@ -15,3 +15,9 @@ When installing, repairing or following links, the relevant providers may proces
 [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) · [Python Package Index](https://policies.python.org/privacy-policy/) · [Hugging Face](https://huggingface.co/privacy) · [Microsoft](https://privacy.microsoft.com/privacystatement)
 
 Build and signing services only receive project source, build artifacts and related release metadata. Installed copies of YueVoice do not contact SignPath.
+
+## v1.7 選用功能 / Optional features
+
+咪高峰測試只計算即時音量。指定咪高峰名稱保留於本機。替換清單存於 rules.json。手動匯出設定包含自訂詞庫及替換規則，唔包含硬件資料、錄音或逐字稿。選擇只複製或手動複製會寫入系統剪貼簿。預覽取消唔會自動輸入，上次文字仍可於通知區清除。效能數據只喺記憶體內使用。
+
+The microphone test processes live levels without writing audio files. The selected input name stays local. Local rules are stored in rules.json. Optional exports contain vocabulary and replacements but no device selections, audio or transcripts. Clipboard-only mode and manual copying use the Windows clipboard. Cancelling preview stops insertion. Clear the last text from the tray menu if needed. Performance readings are not logged.
